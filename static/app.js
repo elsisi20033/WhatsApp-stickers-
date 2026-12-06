@@ -11,17 +11,34 @@
 
   duration.addEventListener("input", () => { durationOut.textContent = duration.value; });
 
+  const source = () => form.querySelector('input[name="source"]:checked').value;
+  form.querySelectorAll('input[name="source"]').forEach((r) => r.addEventListener("change", () => {
+    const channel = source() === "channel";
+    $("linksBox").hidden = channel;
+    $("channelBox").hidden = !channel;
+    formError.hidden = true;
+  }));
+
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     formError.hidden = true;
+    const pack = $("pack").value.trim();
     const body = {
-      urls: $("urls").value,
       start: parseFloat($("start").value) || 0,
       duration: parseInt(duration.value, 10),
       mode: form.querySelector('input[name="mode"]:checked').value,
-      pack: $("pack").value,
+      pack,
       author: $("author").value,
     };
+    if (source() === "channel") {
+      body.channel = $("channel").value.trim();
+      body.limit = parseInt($("limit").value, 10);
+      if (!body.channel) return showError("اكتب لينك القناة أو اسمها.");
+      // untouched default name: let the server name the pack after the channel
+      if (pack === $("pack").defaultValue) body.pack = "";
+    } else {
+      body.urls = $("urls").value;
+    }
     go.disabled = true;
     go.textContent = "بنحوّل…";
     try {
@@ -34,11 +51,15 @@
       if (!res.ok) throw new Error(data.error || "التحويل ما بدأش. جرّب تاني.");
       start(data);
     } catch (err) {
-      formError.textContent = err.message;
-      formError.hidden = false;
-      resetButton();
+      showError(err.message);
     }
   });
+
+  function showError(msg) {
+    formError.textContent = msg;
+    formError.hidden = false;
+    resetButton();
+  }
 
   function resetButton() {
     go.disabled = false;
@@ -72,13 +93,20 @@
     const done = job.items.filter((i) => i.status === "done").length;
     const failed = job.items.filter((i) => i.status === "error").length;
     const total = job.items.length;
-    progress.textContent = job.done
-      ? `خلصنا: ${done} من ${total} ملصق${failed ? `، ${failed} ما اتحوّلش` : ""}`
-      : `بنجهّز ${done + failed} من ${total}…`;
+    $("packTitle").textContent = job.pack;
+    if (job.error) {
+      progress.textContent = job.error;
+    } else if (job.expanding) {
+      progress.textContent = "بنجيب فيديوهات القناة…";
+    } else {
+      progress.textContent = job.done
+        ? `خلصنا: ${done} من ${total} ملصق${failed ? `، ${failed} ما اتحوّلش` : ""}`
+        : `بنجهّز ${done + failed} من ${total}…`;
+    }
 
     if (job.done) {
       resetButton();
-      if (done > 0) showPackBar(job.id, done);
+      if (done > 0) showPackBar(job.id, done, job.packs);
     } else {
       pollTimer = setTimeout(() => poll(job.id), 1500);
     }
@@ -175,7 +203,20 @@
     current = null;
   }
 
-  function showPackBar(jobId, count) {
+  function showPackBar(jobId, count, packs) {
+    const parts = $("packParts");
+    parts.innerHTML = "";
+    $("packDl").hidden = packs > 1;
+    parts.hidden = packs <= 1;
+    if (packs > 1) {
+      for (let n = 1; n <= packs; n++) {
+        const a = document.createElement("a");
+        a.className = "btn-primary";
+        a.href = `/api/jobs/${jobId}/pack.wastickers?part=${n}`;
+        a.textContent = `باكدج ${n} من ${packs}`;
+        parts.appendChild(a);
+      }
+    }
     $("packDl").href = `/api/jobs/${jobId}/pack.wastickers`;
     $("allDl").href = `/api/jobs/${jobId}/all.zip`;
     $("packWarn").hidden = count >= 3;

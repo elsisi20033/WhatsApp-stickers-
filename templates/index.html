@@ -17,11 +17,36 @@
     </header>
 
     <form id="form" class="backing" novalidate>
-      <label class="field">
+      <fieldset class="field toggle source">
+        <legend class="field-label">هتجيب الفيديوهات منين؟</legend>
+        <label><input type="radio" name="source" value="links" checked><span>لينكات فيديوهات</span></label>
+        <label><input type="radio" name="source" value="channel"><span>قناة كاملة</span></label>
+      </fieldset>
+
+      <label class="field" id="linksBox">
         <span class="field-label">لينكات الفيديوهات</span>
         <textarea id="urls" rows="4" placeholder="https://www.tiktok.com/@user/video/…&#10;لينك في كل سطر" required></textarea>
         <span class="hint">لحد 30 لينك. الفيديوهات لازم تكون عامة.</span>
       </label>
+
+      <div class="channel-row" id="channelBox" hidden>
+        <label class="field">
+          <span class="field-label">لينك القناة أو اسمها</span>
+          <input id="channel" type="text" dir="ltr" autocomplete="off" spellcheck="false"
+                 placeholder="tiktok.com/@name  أو  @name">
+        </label>
+        <label class="field">
+          <span class="field-label">عدد الفيديوهات</span>
+          <select id="limit">
+            <option value="10">آخر 10</option>
+            <option value="30" selected>آخر 30 (باكدج واحد)</option>
+            <option value="60">آخر 60 (باكدجين)</option>
+            <option value="90">آخر 90 (3 باكدجات)</option>
+            <option value="150">لحد 150 فيديو</option>
+          </select>
+        </label>
+        <span class="hint">بناخد أحدث الفيديوهات العامة في القناة (الصور بنتخطاها). واتساب بيقبل 30 ملصق في الباكدج، فلو أكتر بنقسّمهم على كذا باكدج. القناة الكبيرة بتاخد وقت.</span>
+      </div>
 
       <div class="options">
         <label class="field">
@@ -64,6 +89,7 @@
       <div id="packBar" class="pack-bar" hidden>
         <div class="pack-actions">
           <a id="packDl" class="btn-primary" href="#">نزّل الباكدج لواتساب</a>
+          <span id="packParts" class="pack-parts" hidden></span>
           <a id="allDl" class="btn-ghost" href="#">نزّل كل الملفات (zip)</a>
         </div>
         <ol class="howto">

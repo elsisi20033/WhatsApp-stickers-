@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
+import time
 from pathlib import Path
 
 import yt_dlp
@@ -17,6 +18,7 @@ STICKER_SIZE = 512
 MAX_STICKER_BYTES = 500 * 1024
 MAX_DURATION = 10.0
 TRAY_SIZE = 96
+DOWNLOAD_ATTEMPTS = 3
 
 # (fps, quality) pairs tried in order until the sticker fits under 500 KB.
 ENCODE_STEPS = [(15, 75), (15, 60), (12, 50), (12, 40), (10, 35), (10, 25), (8, 20)]
@@ -43,16 +45,51 @@ def download(url: str, workdir: Path) -> tuple[Path, str]:
         "no_warnings": True,
         "merge_output_format": "mp4",
     }
-    try:
-        with yt_dlp.YoutubeDL(opts) as ydl:
-            info = ydl.extract_info(url, download=True)
-    except yt_dlp.utils.DownloadError as exc:
-        raise ConversionError("مقدرناش ننزّل الفيديو. اتأكد إن اللينك صحيح والفيديو عام.") from exc
+    # TikTok blocks bursts of requests now and then (common with whole channels):
+    # wait a little and try again before giving up.
+    for attempt in range(DOWNLOAD_ATTEMPTS):
+        try:
+            with yt_dlp.YoutubeDL(opts) as ydl:
+                info = ydl.extract_info(url, download=True)
+            break
+        except yt_dlp.utils.DownloadError as exc:
+            if attempt == DOWNLOAD_ATTEMPTS - 1:
+                raise ConversionError("مقدرناش ننزّل الفيديو. اتأكد إن اللينك صحيح والفيديو عام.") from exc
+            for leftover in workdir.glob("source.*"):
+                leftover.unlink(missing_ok=True)
+            time.sleep(4 * (attempt + 1))
     files = sorted(workdir.glob("source.*"))
     if not files:
         raise ConversionError("الفيديو اتنزّل بس الملف مش موجود.")
     title = (info or {}).get("title") or (info or {}).get("description") or "TikTok"
     return files[0], title[:80]
+
+
+def list_channel(url: str, limit: int) -> list[str]:
+    """Links of a TikTok account's latest videos (newest first), up to `limit`.
+
+    Photo slideshows are skipped: they have no video to turn into a sticker.
+    """
+    opts = {
+        "extract_flat": "in_playlist",
+        "playlistend": limit,
+        "quiet": True,
+        "no_warnings": True,
+        "skip_download": True,
+    }
+    try:
+        with yt_dlp.YoutubeDL(opts) as ydl:
+            info = ydl.extract_info(url, download=False)
+    except yt_dlp.utils.DownloadError as exc:
+        raise ConversionError("مقدرناش نجيب فيديوهات القناة. اتأكد إن الاسم صحيح والحساب عام.") from exc
+    urls = []
+    for entry in (info or {}).get("entries") or []:
+        link = (entry or {}).get("url") or (entry or {}).get("webpage_url") or ""
+        if "/video/" in link and link not in urls:
+            urls.append(link)
+    if not urls:
+        raise ConversionError("القناة دي مفيهاش فيديوهات عامة.")
+    return urls[:limit]
 
 
 def probe(src: Path) -> tuple[float, bool]:
