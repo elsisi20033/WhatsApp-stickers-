@@ -18,6 +18,10 @@ STICKER_SIZE = 512
 MAX_STICKER_BYTES = 500 * 1024
 MAX_DURATION = 10.0
 TRAY_SIZE = 96
+# WhatsApp's own sticker maker (beta since Nov 2026) turns a gallery video into a
+# "sound sticker" and keeps up to 5 s of its original audio. Sticker packs from
+# other apps can't carry sound, so we hand the user a ready-made video for it.
+SOUND_STICKER_MAX = 5.0
 DOWNLOAD_ATTEMPTS = 3
 
 # (fps, quality) pairs tried in order until the sticker fits under 500 KB.
@@ -154,6 +158,20 @@ def make_video(src: Path, out: Path, start: float, duration: float, mode: str, h
     _run(cmd + [str(out)])
 
 
+def make_sound_sticker(src: Path, out: Path, start: float, duration: float, mode: str) -> float:
+    """Small square MP4 (H.264 + AAC, <= 5 s) to pick in WhatsApp's "Create sticker" editor.
+
+    Transparent "fit" padding can't survive H.264, so it is padded white like the video.
+    Returns the clip length.
+    """
+    dur = min(duration, SOUND_STICKER_MAX)
+    _run(["ffmpeg", "-y", "-v", "error", "-ss", f"{start:.2f}", "-t", f"{dur:.2f}",
+          "-i", str(src), "-vf", _frame_filter(mode, 15, transparent=False),
+          "-c:v", "libx264", "-preset", "veryfast", "-crf", "30", "-pix_fmt", "yuv420p",
+          "-c:a", "aac", "-b:a", "96k", "-ac", "2", "-movflags", "+faststart", str(out)])
+    return round(dur, 2)
+
+
 def make_audio(src: Path, out: Path, start: float, duration: float) -> None:
     _run(["ffmpeg", "-y", "-v", "error", "-ss", f"{start:.2f}", "-t", f"{duration:.2f}",
           "-i", str(src), "-vn", "-c:a", "libmp3lame", "-b:a", "128k", str(out)])
@@ -194,10 +212,12 @@ def convert_file(src: Path, workdir: Path, index: int, start: float, duration: f
     video = workdir / f"{name}.mp4"
     make_video(src, video, start, clip_len, mode, has_audio)
 
-    audio_name = None
+    audio_name = sound_name = None
     if has_audio:
         make_audio(src, workdir / f"{name}.mp3", start, clip_len)
         audio_name = f"{name}.mp3"
+        sound_name = f"{name}_sound.mp4"
+        make_sound_sticker(src, workdir / sound_name, start, clip_len, mode)
 
     if index == 1 or not (workdir / "tray.png").exists():
         make_tray(src, workdir / "tray.png", start + min(0.5, clip_len / 2))
@@ -207,6 +227,7 @@ def convert_file(src: Path, workdir: Path, index: int, start: float, duration: f
         "sticker": sticker.name,
         "video": video.name,
         "audio": audio_name,
+        "sound_sticker": sound_name,
         "sticker_kb": round(info["bytes"] / 1024),
         "duration": clip_len,
         "fps": info["fps"],

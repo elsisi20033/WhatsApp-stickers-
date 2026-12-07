@@ -155,12 +155,21 @@
     }
 
     const actions = slot.querySelector(".actions");
+    if (item.sound_sticker) {
+      const hot = chip("ملصق بالصوت", base + item.sound_sticker + "?dl=1");
+      hot.classList.add("hot");
+      hot.title = "فيديو 5 ثواني تعمل منه ملصق بالصوت في واتساب";
+      actions.append(hot);
+      if (navigator.canShare) {
+        actions.append(shareChip(base + item.sound_sticker, item.sound_sticker, "video/mp4", "احفظ في الصور"));
+      }
+    }
     actions.append(
       chip("الملصق", base + item.sticker + "?dl=1"),
       chip("فيديو بالصوت", base + item.video + "?dl=1"),
     );
     if (item.audio) actions.append(chip("الصوت", base + item.audio + "?dl=1"));
-    if (navigator.canShare) actions.append(shareChip(base + item.sticker, item.sticker));
+    if (navigator.canShare) actions.append(shareChip(base + item.sticker, item.sticker, "image/webp", "شارك"));
   }
 
   function chip(label, href) {
@@ -172,15 +181,15 @@
     return a;
   }
 
-  function shareChip(url, name) {
+  function shareChip(url, name, type, label) {
     const b = document.createElement("button");
     b.type = "button";
     b.className = "chip";
-    b.textContent = "شارك";
+    b.textContent = label;
     b.addEventListener("click", async () => {
       try {
         const blob = await (await fetch(url)).blob();
-        const file = new File([blob], name, { type: "image/webp" });
+        const file = new File([blob], name, { type });
         if (navigator.canShare({ files: [file] })) await navigator.share({ files: [file] });
       } catch { /* user closed the share sheet */ }
     });

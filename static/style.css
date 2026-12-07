@@ -150,7 +150,16 @@ input[type="range"] { accent-color: var(--magenta); width: 100%; margin-top: 12p
 .results-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .results h2 { font: 400 clamp(2rem, 5vw, 3rem)/1.1 var(--display); margin: 0; }
 .progress { margin: 0; font-weight: 700; color: var(--ink-soft); }
-.sound-note { max-width: 44em; color: var(--ink-soft); margin: 8px 0 28px; }
+.sound-note { max-width: 44em; color: var(--ink-soft); margin: 8px 0 12px; }
+.sound-howto {
+  max-width: 44em; margin: 0 0 28px; padding: 14px 18px;
+  background: var(--paper); border: 2px solid var(--ink); border-radius: var(--radius-small);
+}
+.sound-howto summary { font-weight: 700; cursor: pointer; }
+.sound-howto ol { margin: 10px 0; padding-inline-start: 1.4em; }
+.sound-howto li { margin-bottom: 6px; }
+.sound-howto p { margin: 8px 0 0; }
+.chip.hot { background: var(--sun); border-color: var(--ink); font-weight: 700; }
 
 .sheet {
   list-style: none; padding: 0; margin: 0;

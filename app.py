@@ -244,6 +244,8 @@ def all_zip(job_id: str):
             zf.write(workdir / it["video"], f"videos_with_sound/{it['video']}")
             if it.get("audio"):
                 zf.write(workdir / it["audio"], f"sounds/{it['audio']}")
+            if it.get("sound_sticker"):
+                zf.write(workdir / it["sound_sticker"], f"sound_stickers/{it['sound_sticker']}")
     buf.seek(0)
     return send_file(buf, mimetype="application/zip", as_attachment=True,
                      download_name=f"{safe_name(job['pack'])}.zip")
